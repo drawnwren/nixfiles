@@ -17,7 +17,6 @@
     htop
     btop
     libcap
-    zsh
     google-cloud-sdk
     google-cloud-sdk-gce
     gnumake
@@ -36,7 +35,6 @@
     tmux
     unzip
     neovim
-    bat
     nixpkgs-fmt
     nixd
     ngrok
@@ -44,7 +42,6 @@
     # os utils
     pavucontrol
     pass
-    mako
     libnotify
     grim
     slurp
@@ -53,7 +50,6 @@
 
     wgnord
     wdisplays
-    xwayland
     xdg-utils
     dconf-editor
     playerctl
@@ -63,18 +59,13 @@
     nvtopPackages.full
 
     obsidian
-    alacritty
     bun
-    fd
     ripgrep
     neovide
     element-desktop
     gtk4
     gsettings-desktop-schemas
-    rofi
-    waybar
     ironbar
-    hyprlock
     awww
     spotify
     slack
@@ -83,13 +74,11 @@
     zoom-us
     vscode
     python3Packages.west
-    tailscale
 
     # languages
     cargo
     rustc
     rustup
-    nodejs
     pnpm
     uv
 
@@ -103,10 +92,8 @@
     postman
     kubectl
     kubernetes-helm
-    docker
     fluxcd
     killall
-    direnv
 
     clang
     gcc

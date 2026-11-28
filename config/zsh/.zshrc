@@ -1,64 +1,34 @@
-setopt shwordsplit  
+setopt shwordsplit
 bindkey -v
-
-# Uncomment the following line to use hyphen-insensitive completion. Case
-# sensitive completion must be off. _ and - will be interchangeable.
-HYPHEN_INSENSITIVE="true"
-
-# Uncomment the following line if you want to disable marking untracked files
-# under VCS as dirty. This makes repository status check for large repositories
-# much, much faster.
-# DISABLE_UNTRACKED_FILES_DIRTY="true"
-
-#python
-pyclean () {
-    find . -type f -name '*.py[co]' -delete -o -type d -name __pycache__ -delete
-}
-
 
 export DOPPLER_ENV_LOGGING=1
 
-
-# Compilation flags
-
-# ssh
-export SSH_KEY_PATH="$HOME/.ssh/"
-export EDITOR=nvim
-
-
-# Set personal aliases, overriding those provided by oh-my-zsh libs,
-# plugins, and themes. Aliases can be placed here, though oh-my-zsh
-# users are encouraged to define aliases within the ZSH_CUSTOM folder.
-# For a full list of active aliases, run `alias`.
-
-unalias gc
-function gc
-{
-   git add --all
-   git commit -m "$1"
-   git push
+pyclean() {
+    find . -type f -name '*.py[co]' -delete -o -type d -name __pycache__ -delete
 }
 
-function gcx
-{
-   git add --all
-   git commit -m "x"
-   git push
+# oh-my-zsh's git plugin defines `gc`; replace it with add-all/commit/push.
+unalias gc
+gc() {
+    git add --all
+    git commit -m "$1"
+    git push
+}
+
+gcx() {
+    gc x
 }
 
 alias vim="nvim"
 alias v="nvim"
 alias cat="bat"
-
 alias mkdir="mkdir -pv"
-alias ohmyzsh="vim ~/.oh-my-zsh"
 alias tmux="tmux -2"
 alias tg="terragrunt"
-alias tf="opentofu"
-
-
-
+alias tf="tofu"
 alias k="kubectl"
+# Always run the latest claude-code-nix rather than whatever is pinned/installed.
+alias claude="nix run github:sadjow/claude-code-nix --no-sandbox -- --dangerously-skip-permissions"
 
 # distant.nvim
 dist() {

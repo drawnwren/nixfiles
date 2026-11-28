@@ -1,5 +1,6 @@
 {
   pkgs,
+  lib,
   inputs,
   ...
 }: {
@@ -56,21 +57,44 @@
   nix.settings = {
     experimental-features = ["nix-command" "flakes" "dynamic-derivations"];
     trusted-users = ["root" "barbatos"];
+    # Default (16 jobs x all cores) OOMs on CUDA builds (nvcc/cicc) with 30G and no swap.
+    max-jobs = 4;
+    cores = 4;
+    # The default 25 parallel downloads saturate the wifi; DNS lookups to the router
+    # then time out and substitutions fail with "no substituter can build it".
+    http-connections = 8;
+    filetransfer-retry-attempts = 10;
     substituters = [
-      "https://cuda-maintainers.cachix.org"
+      "https://cache.nixos-cuda.org"
       "https://cache.nixos.org"
       "https://nix-community.cachix.org"
       "https://codex-cli.cachix.org"
       "https://install.determinate.systems"
     ];
     trusted-public-keys = [
-      "cuda-maintainers.cachix.org-1:0dq3bujKpuEPMCX6U4WylrUDZ9JyUG0VpVZa7CNfq5E="
+      "cache.nixos-cuda.org:74DUi4Ye579gUqzH4ziL9IyiJBlDpMRn9MBN8oNan9M="
       "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
       "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
       "codex-cli.cachix.org-1:1Br3H1hHoRYG22n//cGKJOk3cQXgYobUel6O8DgSing="
       "cache.flakehub.com-3:hJuILl5sVK4iKm86JzgdXW12Y2Hwd5G07qKtHTOcDCM="
     ];
   };
+  # CUDA-enabled ComfyUI on http://127.0.0.1:8188; state/models in /var/lib/comfyui.
+  # Not started at boot so the dGPU can sleep: `sudo systemctl start comfyui`.
+  services.comfyui = {
+    enable = true;
+    package =
+      (import pkgs.path {
+        inherit (pkgs.stdenv.hostPlatform) system;
+        config = {
+          allowUnfree = true;
+          cudaSupport = true;
+        };
+      }).comfyui;
+  };
+  systemd.services.comfyui.wantedBy = lib.mkForce [];
+  # No disk swap; compressed RAM swap gives big builds some headroom before the OOM killer.
+  zramSwap.enable = true;
   services.supergfxd.enable = true;
   systemd.services.supergfxd.path = [pkgs.pciutils];
   services.asusd.enable = true;
@@ -78,7 +102,6 @@
     ../../modules/ai-agents.nix
     ./hardware-configuration.nix
     ./nvidia.nix
-    ./hdmi-gpu-switch.nix
   ];
 
   # Use the systemd-boot EFI boot loader.
@@ -87,7 +110,6 @@
       systemd-boot.enable = true;
       efi.canTouchEfiVariables = true;
     };
-    #kernelPackages = pkgs.linuxPackages_latest;
   };
 
   programs.zsh.enable = true;
@@ -140,8 +162,6 @@
       layout = "us";
       options = "ctrl:nocaps";
     };
-    #displayManager.gdm.enable = true;
-    #desktopManager.gnome.enable = true;
   };
 
   virtualisation.docker.enable = true;
@@ -164,7 +184,6 @@
   };
   networking = {
     dhcpcd.enable = false;
-    #nameservers = ["1.1.1.1" "9.9.9.9"];
     hostName = "enki";
     networkmanager = {
       enable = true;
@@ -242,6 +261,8 @@
     localNetworkGameTransfers.openFirewall = true;
     # proton-ge for battle.net/hearthstone as a non-steam game
     extraCompatPackages = [pkgs.proton-ge-bin];
+    # dotnet48 + Hearthstone Deck Tracker (HSReplay overlay) live in the battle.net prefix
+    protontricks.enable = true;
   };
   hardware.i2c.enable = true;
 
@@ -261,7 +282,6 @@
     ];
 
   environment.sessionVariables = {
-    WLR_NO_HARDWARE_CURSORS = "1";
     NIXOS_OZONE_WL = "1";
     LD_LIBRARY_PATH = "${pkgs.openssl.out}/lib";
   };

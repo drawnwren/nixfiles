@@ -1,15 +1,20 @@
-{ lib, pkgs, config, inputs, ... }:
-
-with lib;
-
-let
+{
+  lib,
+  pkgs,
+  config,
+  inputs,
+  ...
+}:
+with lib; let
   cfg = config.services.wgnord;
   ip = getExe' pkgs.iproute2 "ip";
   wgnord = pkgs.wgnord.overrideAttrs (old: {
     src = old.src.overrideAttrs {
-      patches = (old.patches or []) ++ [
-        ../patches/statelessWgnord.patch
-      ];
+      patches =
+        (old.patches or [])
+        ++ [
+          ../patches/statelessWgnord.patch
+        ];
     };
   });
   generateConfig = pkgs.writeShellScript "wgnord-generate-config" ''
@@ -32,15 +37,14 @@ let
     Endpoint = SERVER_IP:51820
     PersistentKeepalive = 25
   '';
-in
-{
-  imports = [ inputs.vpn-confinement.nixosModules.default ];
-  
+in {
+  imports = [inputs.vpn-confinement.nixosModules.default];
+
   options.services.wgnord = {
     enable = mkEnableOption "wgnord VPN service";
-    
+
     confinement.enable = mkEnableOption "wgnord VPN confinement";
-    
+
     country = mkOption {
       type = types.str;
       description = "Country code for VPN connection";
@@ -53,12 +57,14 @@ in
     };
 
     wiredInterface = mkOption {
-      type = types.str;
+      type = types.nullOr types.str;
+      default = null;
       description = "Name of the wired network interface";
     };
 
     defaultGateway = mkOption {
-      type = types.str;
+      type = types.nullOr types.str;
+      default = null;
       description = "Default gateway IP address";
     };
   };
@@ -67,7 +73,7 @@ in
     (mkIf (cfg.enable || cfg.confinement.enable) {
       assertions = [
         {
-          assertion = config.age.secrets.nordToken != null;
+          assertion = config.age.secrets ? nordToken;
           message = "The Nord token secret is required for wgnord VPN";
         }
       ];
@@ -75,8 +81,8 @@ in
     (mkIf cfg.enable {
       assertions = [
         {
-          assertion = cfg.excludeSubnets == [] || cfg.defaultGateway != null;
-          message = "Default gateway must be set to use wgnord subnet exclusion";
+          assertion = cfg.excludeSubnets == [] || (cfg.defaultGateway != null && cfg.wiredInterface != null);
+          message = "defaultGateway and wiredInterface must be set to use wgnord subnet exclusion";
         }
         {
           assertion = config.services.resolved.enable;
@@ -100,7 +106,7 @@ in
       vpnNamespaces.wgnord = {
         enable = true;
         wireguardConfigFile = "/etc/wireguard/wgnord.conf";
-        accessibleFrom = [ "127.0.0.1" ];
+        accessibleFrom = ["127.0.0.1"];
       };
       systemd.services.wgnord.serviceConfig.ExecStartPre = generateConfig;
     })

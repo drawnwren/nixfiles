@@ -23,7 +23,6 @@
 
     agenix.url = "github:ryantm/agenix";
     agenix.inputs.nixpkgs.follows = "nixpkgs";
-    agenix.inputs.home-manager.follows = "home-manager";
 
     ghostty = {
       url = "github:ghostty-org/ghostty";
@@ -111,7 +110,7 @@
           ./hosts/enki/configuration.nix
           ./services/wgnord.nix
           nixos-hardware.nixosModules.common-hidpi
-          nixos-hardware.nixosModules.common-gpu-nvidia-sync
+          nixos-hardware.nixosModules.common-gpu-nvidia
           nixos-hardware.nixosModules.common-cpu-amd
           nixos-hardware.nixosModules.common-pc-laptop
           nixos-hardware.nixosModules.common-pc-laptop-ssd

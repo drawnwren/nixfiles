@@ -7,7 +7,7 @@
   codexPkg = repos.codex-nix.packages.${pkgs.stdenv.hostPlatform.system}.default;
   # libcap is Linux-only; only wrap with LD_LIBRARY_PATH there.
   codexWrapped =
-    if pkgs.stdenv.isLinux
+    if pkgs.stdenv.hostPlatform.isLinux
     then
       pkgs.symlinkJoin {
         name = "codex";

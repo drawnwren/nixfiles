@@ -24,7 +24,6 @@ in {
   imports = [../../modules/wren.nix];
 
   home.packages = with pkgs; [
-    wgnord
     numix-cursor-theme
     brightnessctl
     ddcutil
@@ -66,9 +65,7 @@ in {
   programs.ssh = {
     enable = true;
     enableDefaultConfig = false;
-    matchBlocks."*" = {
-      identityAgent = onePassPath;
-    };
+    settings."*".IdentityAgent = onePassPath;
   };
   xdg.mimeApps.defaultApplications = {
     "text/plain" = ["neovide.desktop"];
@@ -162,6 +159,9 @@ in {
       env = [
         {_args = ["XCURSOR_THEME" cursorTheme];}
         {_args = ["XCURSOR_SIZE" (toString cursorSize)];}
+        # NVIDIA GL clients: no G-SYNC/VRR.
+        {_args = ["__GL_GSYNC_ALLOWED" "0"];}
+        {_args = ["__GL_VRR_ALLOWED" "0"];}
       ];
 
       monitor = [
@@ -278,7 +278,7 @@ in {
 
   programs.rofi = {
     enable = true;
-    terminal = "ghostty";
+    settings.terminal = "ghostty";
   };
 
   # Enable Stylix integration for ghostty on Linux
@@ -298,12 +298,5 @@ in {
     x11.enable = true;
   };
 
-  gtk = {
-    enable = true;
-    cursorTheme = {
-      name = cursorTheme;
-      package = pkgs.numix-cursor-theme;
-      size = cursorSize;
-    };
-  };
+  gtk.enable = true;
 }
