@@ -39,16 +39,20 @@
 
   services.tailscale.enable = true;
 
-  services.thermald.enable = true;
-
+  # No thermald: it is Intel-only and exits with "Unsupported cpu model" on this Ryzen.
   services.tlp = {
     enable = true;
     settings = {
-      # Enhanced logging for power events
-      TLP_DEBUG = "1";
       CPU_SCALING_GOVERNOR_ON_AC = "performance";
       CPU_SCALING_GOVERNOR_ON_BAT = "powersave";
-      TLP_PERSISTENT_DEFAULT = "1";
+      # asusd also switches profile/EPP on AC changes (Quiet + Power on battery). Use the
+      # same values here, otherwise whichever runs last wins.
+      PLATFORM_PROFILE_ON_AC = "performance";
+      PLATFORM_PROFILE_ON_BAT = "quiet";
+      CPU_ENERGY_PERF_POLICY_ON_BAT = "power";
+      CPU_BOOST_ON_AC = "1";
+      CPU_BOOST_ON_BAT = "0";
+      PCIE_ASPM_ON_BAT = "powersupersave";
       # Keep global USB autosuspend but avoid suspending the Bluetooth controller.
       USB_EXCLUDE_BTUSB = "1";
     };
@@ -93,6 +97,11 @@
       }).comfyui;
   };
   systemd.services.comfyui.wantedBy = lib.mkForce [];
+  # A CUDA context keeps the dGPU powered, so stop comfyui when AC is unplugged.
+  # It can still be started by hand on battery.
+  services.udev.extraRules = ''
+    ACTION=="change", SUBSYSTEM=="power_supply", KERNEL=="ACAD", ATTR{online}=="0", RUN+="${pkgs.systemd}/bin/systemctl --no-block stop comfyui.service"
+  '';
   # No disk swap; compressed RAM swap gives big builds some headroom before the OOM killer.
   zramSwap.enable = true;
   services.supergfxd.enable = true;
@@ -164,7 +173,29 @@
     };
   };
 
-  virtualisation.docker.enable = true;
+  virtualisation.docker = {
+    enable = true;
+    # Socket-activated: starts on first use of the docker CLI.
+    enableOnBoot = false;
+    # Docker's default 172.17-31.0.0/16 bridges collide with inflight/hotel wifi (aainflight.com
+    # uses 172.16-19.x), which sends captive-portal traffic to a bridge. 198.18.0.0/15 is
+    # reserved for benchmarking, so real networks shouldn't use it.
+    daemon.settings = {
+      bip = "198.18.0.1/24";
+      default-address-pools = [
+        {
+          base = "198.18.0.0/15";
+          size = 24;
+        }
+      ];
+    };
+  };
+  # Networks created before the pool change keep their 172.x subnets. Ignore the routes of
+  # bridges with no running containers so they can't shadow the wifi.
+  boot.kernel.sysctl = {
+    "net.ipv4.conf.all.ignore_routes_with_linkdown" = 1;
+    "net.ipv4.conf.default.ignore_routes_with_linkdown" = 1;
+  };
 
   users.users.barbatos = {
     isNormalUser = true;
@@ -188,10 +219,8 @@
     networkmanager = {
       enable = true;
       dns = "systemd-resolved";
-      wifi = {
-        scanRandMacAddress = false;
-        powersave = false;
-      };
+      # Wifi power saving is left to TLP: off on AC, on on battery.
+      wifi.scanRandMacAddress = false;
     };
   };
 

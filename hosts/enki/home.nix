@@ -20,8 +20,54 @@
 
     ${pkgs.bluez}/bin/bluetoothctl disconnect "${btHeadsetMac}" >/dev/null 2>&1 || true
   '';
+  mesaEgl = "/run/opengl-driver/share/glvnd/egl_vendor.d/50_mesa.json";
+  # 60Hz and no blur/shadows on battery; restored on AC.
+  hyprPowerProfile = pkgs.writeShellScript "hypr-power-profile" ''
+    set -u
+    apply() {
+      ${pkgs.hyprland}/bin/hyprctl eval "hl.monitor({ output = \"eDP-1\", mode = \"2880x1800@$1\", position = \"0x0\", scale = 1 }) hl.config({ decoration = { blur = { enabled = $2 }, shadow = { enabled = $2 } } })"
+    }
+    last=""
+    update() {
+      if ${pkgs.systemd}/bin/systemd-ac-power; then now=ac; else now=battery; fi
+      [ "$now" = "$last" ] && return
+      last=$now
+      if [ "$now" = ac ]; then apply 120 true; else apply 60 false; fi
+    }
+    update
+    ${pkgs.systemd}/bin/udevadm monitor --udev --subsystem-match=power_supply | while read -r _; do
+      update
+    done
+  '';
 in {
   imports = [../../modules/wren.nix];
+
+  # The HDMI port is wired to the dGPU, so Hyprland needs both GPUs to use it. When logging in
+  # on battery with no HDMI display, give it only the iGPU so the dGPU can power off.
+  xdg.configFile."uwsm/env-hyprland".text = ''
+    if ! ${pkgs.systemd}/bin/systemd-ac-power \
+      && ! grep -qx connected /sys/bus/pci/devices/0000:01:00.0/drm/card*/card*-HDMI-A-*/status 2>/dev/null; then
+      export AQ_DRM_DEVICES="$(readlink -f /dev/dri/by-path/pci-0000:65:00.0-card)"
+      export __EGL_VENDOR_LIBRARY_FILENAMES=${mesaEgl}
+    fi
+  '';
+
+  # The wallpaper doesn't need the dGPU.
+  systemd.user.services.hyprpaper.Service.Environment = ["__EGL_VENDOR_LIBRARY_FILENAMES=${mesaEgl}"];
+
+  systemd.user.services.hypr-power-profile = {
+    Unit = {
+      Description = "Lower display power use on battery";
+      PartOf = ["graphical-session.target"];
+      After = ["graphical-session.target"];
+      ConditionEnvironment = "HYPRLAND_INSTANCE_SIGNATURE";
+    };
+    Service = {
+      ExecStart = "${hyprPowerProfile}";
+      Restart = "on-failure";
+    };
+    Install.WantedBy = ["graphical-session.target"];
+  };
 
   home.packages = with pkgs; [
     numix-cursor-theme
@@ -240,12 +286,13 @@ in {
         hl.exec_cmd("${pkgs.mako}/bin/mako")
         hl.exec_cmd("${pkgs.waybar}/bin/waybar")
         hl.exec_cmd("hyprctl setcursor ${cursorTheme} ${toString cursorSize}")
-        hl.exec_cmd(brightnessctl .. " set 100%")
+        hl.exec_cmd("if systemd-ac-power; then " .. brightnessctl .. " set 100%; else " .. brightnessctl .. " set 50%; fi")
       end)
 
       hl.bind(mod .. " + m", hl.dsp.exec_cmd("${pkgs.rofi}/bin/rofi -show drun -show-icons"))
       hl.bind(mod .. " + SPACE", hl.dsp.exec_cmd("${pkgs.ghostty}/bin/ghostty"))
       hl.bind(mod .. " + TAB", hl.dsp.focus({ workspace = "previous" }))
+      hl.bind(mod .. " + SHIFT + TAB", hl.dsp.workspace.move({ monitor = "+1" }))
       hl.bind(mod .. " + SHIFT + E", hl.dsp.exit())
       hl.bind(mod .. " + f", hl.dsp.window.fullscreen())
       hl.bind(mod .. " + w", hl.dsp.window.close())
